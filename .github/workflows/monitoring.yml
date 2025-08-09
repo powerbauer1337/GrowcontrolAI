@@ -1,0 +1,207 @@
+name: Performance Monitoring
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'  # Every 6 hours
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  performance-monitoring:
+    name: Performance Monitoring
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+      
+      - name: Run performance tests
+        run: |
+          npm run perf:lighthouse
+          npm run perf:load-test
+          npm run perf:memory-leak
+        continue-on-error: true
+      
+      - name: Upload performance results
+        uses: actions/upload-artifact@v3
+        with:
+          name: performance-results-${{ github.sha }}
+          path: |
+            performance-report.json
+            lighthouse-report.html
+            load-test-results.json
+          retention-days: 30
+      
+      - name: Check performance thresholds
+        run: |
+          node scripts/check-performance-thresholds.js
+        continue-on-error: true
+      
+      - name: Create performance issue
+        if: failure()
+        uses: actions/github-script@v6
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Performance Regression Detected',
+              body: `Performance monitoring detected issues on ${new Date().toISOString()}
+              
+              **Commit**: ${context.sha}
+              **Workflow**: ${context.workflow}
+              
+              Please review the performance artifacts and investigate.`,
+              labels: ['performance', 'automated']
+            });
+
+  uptime-monitoring:
+    name: Uptime & Health Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Health check - Production
+        run: |
+          curl -f https://growcontrolai.app/health || exit 1
+        continue-on-error: true
+      
+      - name: Health check - Staging
+        run: |
+          curl -f https://staging.growcontrolai.app/health || exit 1
+        continue-on-error: true
+      
+      - name: API endpoint tests
+        run: |
+          node scripts/health-check.js
+        continue-on-error: true
+      
+      - name: Create incident issue
+        if: failure()
+        uses: actions/github-script@v6
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Service Downtime Detected',
+              body: `Service health check failed on ${new Date().toISOString()}
+              
+              **Environment**: Production/Staging
+              **Time**: ${new Date().toISOString()}
+              
+              Please investigate immediately.`,
+              labels: ['incident', 'critical', 'automated']
+            });
+
+  dependency-monitoring:
+    name: Dependency Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+      
+      - name: Run dependency audit
+        run: |
+          npm audit --audit-level=moderate --json > audit-report.json
+        continue-on-error: true
+      
+      - name: Check for critical vulnerabilities
+        run: |
+          if [ -f audit-report.json ]; then
+            CRITICAL=$(cat audit-report.json | jq '.vulnerabilities | to_entries | map(select(.value.severity == "critical")) | length')
+            HIGH=$(cat audit-report.json | jq '.vulnerabilities | to_entries | map(select(.value.severity == "high")) | length')
+            
+            echo "Critical vulnerabilities: $CRITICAL"
+            echo "High vulnerabilities: $HIGH"
+            
+            if [ "$CRITICAL" -gt 0 ] || [ "$HIGH" -gt 5 ]; then
+              echo "Security threshold exceeded!"
+              exit 1
+            fi
+          fi
+        continue-on-error: true
+      
+      - name: Upload audit results
+        uses: actions/upload-artifact@v3
+        with:
+          name: security-audit-${{ github.sha }}
+          path: audit-report.json
+          retention-days: 90
+      
+      - name: Create security issue
+        if: failure()
+        uses: actions/github-script@v6
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Critical Security Vulnerabilities Detected',
+              body: `Dependency security scan found critical vulnerabilities on ${new Date().toISOString()}
+              
+              **Commit**: ${context.sha}
+              
+              Please review the security audit artifacts and update dependencies.`,
+              labels: ['security', 'critical', 'automated']
+            });
+
+  metrics-collection:
+    name: Collect Application Metrics
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+      
+      - name: Collect performance metrics
+        run: |
+          node scripts/collect-metrics.js
+        env:
+          MONITORING_API_KEY: ${{ secrets.MONITORING_API_KEY }}
+        continue-on-error: true
+      
+      - name: Send metrics to monitoring service
+        run: |
+          if [ -f metrics.json ]; then
+            curl -X POST \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer ${{ secrets.MONITORING_API_KEY }}" \
+              -d @metrics.json \
+              "${{ secrets.MONITORING_ENDPOINT }}/api/metrics"
+          fi
+        continue-on-error: true

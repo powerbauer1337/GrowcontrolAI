@@ -1,0 +1,74 @@
+# GrowcontrolAI Docker ignore file
+
+# Dependencies
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+test-results/
+*.test.js
+*.spec.js
+tests/
+__tests__/
+
+# Development
+.env.local
+.env.development
+.env.test
+*.log
+logs/
+
+# Build artifacts
+dist/
+build/
+*.tgz
+*.tar.gz
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# CI/CD
+.github/
+.circleci/
+.travis.yml
+azure-pipelines.yml
+Jenkinsfile
+
+# Docker
+Dockerfile*
+.dockerignore
+docker-compose*.yml
+
+# Other
+examples/
+scripts/benchmark.js
+scripts/load-test.js
+scripts/memory-leak-test.js
+lighthouse-report.*
+performance-report.*

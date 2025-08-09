@@ -1,0 +1,78 @@
+# Dependabot configuration for automated dependency updates
+
+version: 2
+
+updates:
+  # Enable version updates for npm dependencies
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "growcontrolai-team"
+    assignees:
+      - "growcontrolai-maintainer"
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps-dev"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "automated"
+    # Auto-merge security updates
+    allow:
+      - dependency-type: "direct"
+        update-type: "security"
+    # Group updates by type
+    groups:
+      production-dependencies:
+        patterns:
+          - "express*"
+          - "socket.io*"
+          - "mqtt*"
+          - "sqlite3*"
+          - "winston*"
+          - "node-cron*"
+      development-dependencies:
+        patterns:
+          - "jest*"
+          - "eslint*"
+          - "nodemon*"
+          - "supertest*"
+          - "lighthouse*"
+          - "@types/*"
+
+  # Enable version updates for GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    reviewers:
+      - "growcontrolai-team"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    labels:
+      - "github-actions"
+      - "automated"
+
+  # Enable version updates for Docker
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    reviewers:
+      - "growcontrolai-team"
+    commit-message:
+      prefix: "docker"
+      include: "scope"
+    labels:
+      - "docker"
+      - "automated"
